@@ -49,6 +49,15 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Install
         run: pip install ${{ matrix.install }} ruff
+      # pip does not apply Home Assistant's own dependency pins, so a fresh
+      # library release (e.g. habluetooth) can break the test harness.
+      # Re-resolve the installed packages against HA's package_constraints.txt.
+      - name: Apply Home Assistant constraints
+        run: |
+          HA_VERSION=$(python -c "import homeassistant.const as c; print(c.__version__)")
+          curl -fsSL "https://raw.githubusercontent.com/home-assistant/core/${HA_VERSION}/homeassistant/package_constraints.txt" -o "$RUNNER_TEMP/ha-constraints.txt"
+          pip list --format=freeze | cut -d= -f1 > "$RUNNER_TEMP/installed.txt"
+          pip install -c "$RUNNER_TEMP/ha-constraints.txt" -r "$RUNNER_TEMP/installed.txt"
       - name: Versions
         run: python -c "import homeassistant.const as c; print('Home Assistant', c.__version__)"
       - name: Ruff
